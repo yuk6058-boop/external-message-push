@@ -1,0 +1,36 @@
+name = "gmail-outlook-to-qq-connector"
+main = "src/index.js"
+compatibility_date = "2026-12-10"
+workers_dev = true
+
+# 每 5 分钟跑一次。Cron 用 UTC 时间，*/5 就是每 5 分钟。
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "RELAY_KV"
+# 部署时用 `npx wrangler kv namespace create RELAY_KV` 生成，把返回的 id 填到这里。
+id = "<KV_NAMESPACE_ID>"
+
+[vars]
+# 发信方式：gmail（默认，走 Gmail API 发）/ resend（备用，走 Resend API，需要域名）
+SENDER_MODE = "gmail"
+# 每轮每边最多处理多少封未读（Gmail 和 Outlook 各算各的），10 够了
+MAX_RESULTS = "10"
+# Gmail 只看最近 2 天的未读，避免第一次部署时把旧邮件全转一遍
+GMAIL_QUERY = "is:unread newer_than:2d"
+# 是否启用 Outlook 轮询：true / false（只想用 Gmail 时改成 false）
+OUTLOOK_ENABLED = "true"
+
+# Secrets（用 `npx wrangler secret put <名字>` 设置，不要写进任何文件）：
+#   GMAIL_CLIENT_ID        Google Cloud OAuth 客户端 ID
+#   GMAIL_CLIENT_SECRET    Google Cloud OAuth 客户端密钥
+#   GMAIL_REFRESH_TOKEN    Gmail refresh token（scripts/get-gmail-refresh-token.mjs 跑一次得到）
+#   GMAIL_ADDRESS          你的 Gmail 地址（发件人显示用）
+#   QQ_TO                  你的 QQ 邮箱（主收件人）
+#   OUTLOOK_TO             可选：第二收件人（你的 Outlook 邮箱，Gmail/Outlook 转发都抄一份）
+#   OUTLOOK_CLIENT_ID      Azure 应用注册的客户端 ID（公共客户端）
+#   OUTLOOK_REFRESH_TOKEN  Outlook refresh token（scripts/get-outlook-refresh-token.mjs 跑一次得到）
+#   PUSH_TOKEN             /push 直推接口的口令，自己编一串随机字符
+#   RESEND_API_KEY         仅 SENDER_MODE=resend 时需要
+#   RESEND_DOMAIN          仅 SENDER_MODE=resend 时需要（已验证的发信域名）
