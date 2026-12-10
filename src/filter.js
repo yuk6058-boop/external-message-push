@@ -1,9 +1,21 @@
 // filter.js — 重要邮件判断（纯函数，不依赖 env，方便本地单测）
 //
-// 转发规则：只转“重要”邮件，其他一律跳过。
-// 重要 = 验证码类，或来自重要服务（Steam / Microsoft / Google / Instagram / Meta / TMGM）的安全提醒类。
-// 促销、营销、订阅简报、广告 → 不重要，跳过。
-// 中转站自己的副本（Gmail 转过来的）→ 跳过，防循环。
+// 转发规则（默认）：推所有通知，只跳过两类——
+//   1. 促销、营销、订阅简报、广告（MARKETING_RE / PROMO_SUBJECT_RE）
+//   2. 中转站自己的副本（防循环，调用方用 isRelayCopy 判断）
+// 也就是说，默认不再只限验证码 / Steam / 安全提醒那几种作者个人的类型，
+// 任何非营销的通知都转。
+//
+// 想只推选定类型：把 FORWARD_MODE 改成 "selected"，
+// 再到 SELECTED_REASONS 里填想要的类型，可填的值：
+//   "verification-code"（验证码）、"steam"、"microsoft"、"google"、
+//   "instagram"、"meta"、"tmgm"、"security"（安全提醒）、
+//   "notification"（上面这些之外的其他通知）。
+// 例如只推验证码和 Steam：
+//   FORWARD_MODE = "selected"
+//   SELECTED_REASONS = ["verification-code", "steam"]
+export const FORWARD_MODE = "all"; // "all"：推所有通知；"selected"：只推选定类型
+export const SELECTED_REASONS = ["verification-code", "steam"]; // 仅 selected 模式生效
 
 // 验证码：4–8 位数字
 export const CODE_RE = /\b\d{4,8}\b/;
@@ -57,22 +69,33 @@ export function isImportantService(from, subject, text) {
 const PROMO_SUBJECT_RE = /特卖|大促|折扣|促销|限时优惠|夏季特卖|冬季特卖|春季特卖|秋季特卖|黑五|black\s*friday/i;
 
 // 分类一封邮件：{ forward, reason, code, service }
-// reason 取值：verification-code / steam / microsoft / google / instagram / meta / tmgm / security / marketing / not-important / relay-copy
+// reason 取值：verification-code / steam / microsoft / google / instagram / meta / tmgm / security / notification / marketing / not-selected / relay-copy
 export function classify({ from, subject, text }) {
   if (isVerificationCode(subject, text)) {
-    return { forward: true, reason: "verification-code", code: extractCode(`${subject}\n${text}`), service: "" };
+    return decide({ forward: true, reason: "verification-code", code: extractCode(`${subject}\n${text}`), service: "" });
   }
   const service = isImportantService(from, subject, text);
   if (service) {
     if (PROMO_SUBJECT_RE.test(subject || "")) {
       return { forward: false, reason: "marketing", code: "", service: "" };
     }
-    return { forward: true, reason: service, code: extractCode(`${subject}\n${text}`), service };
+    return decide({ forward: true, reason: service, code: extractCode(`${subject}\n${text}`), service });
   }
   if (MARKETING_RE.test(`${subject || ""}\n${text || ""}`)) {
     return { forward: false, reason: "marketing", code: "", service: "" };
   }
-  return { forward: false, reason: "not-important", code: "", service: "" };
+  // 默认：推所有通知。不是验证码、不是上述服务、也不是营销的邮件也转，
+  // 比如银行通知、学校通知、快递通知等，不再只限作者个人的那几种类型。
+  return decide({ forward: true, reason: "notification", code: extractCode(`${subject}\n${text}`), service: "" });
+}
+
+// selected 模式：只放行 SELECTED_REASONS 里的类型，其他一律不推。
+// all 模式下原样返回。
+function decide(result) {
+  if (FORWARD_MODE === "selected" && result.forward && !SELECTED_REASONS.includes(result.reason)) {
+    return { forward: false, reason: "not-selected", code: "", service: "" };
+  }
+  return result;
 }
 
 // 是不是中转站自己的副本：发件人就是你自己的 Gmail，或正文带中转标记。

@@ -2,21 +2,26 @@
 
 把 **Gmail / Outlook 的重要邮件自动转发到 QQ 邮箱**，跑在 Cloudflare Workers 免费版上。
 
-**不用服务器，不用常开电脑，不用开梯子收邮件，不用 Muse 在云端看着。** 部署一次，Worker 每 5 分钟自己轮询，重要邮件到了就推到 QQ 邮箱，手机 QQ 邮箱 App 直接弹通知。
+**不用服务器，不用常开电脑，不用开梯子收邮件。** 部署一次，Worker 每 5 分钟自己轮询，重要邮件到了就推到 QQ 邮箱，手机 QQ 邮箱 App 直接弹通知。
 
 ## 为什么做这个
 
 在国内用 Gmail / Outlook 最难受的一点：验证码、安全提醒、Steam 通知来了，手机不开梯子就收不到。QQ 邮箱是国内推送，能收到，但 Gmail 原生转发到 QQ 邮箱会报“邮件转发地址无效”（实测 QQ 和 Outlook 都加不上），全量转发还吵。
 
-这个连接器只做一件事：**只转重要的，其他的跳过。**
+这个连接器只做一件事：**默认推所有通知，只跳过营销和中转站自己的副本。**
 
 | 转发 ✅ | 跳过 ❌ |
 |---|---|
-| 验证码（4–8 位数字 + 验证码关键词） | 促销、营销、订阅简报、广告 |
-| Steam 邮件（Steam Guard、客服、市场售出） | 普通 newsletters |
-| Microsoft / Google 安全提醒、登录提醒 | 中转站自己的副本（防循环） |
-| Instagram / Meta / TMGM 安全提醒 | 其他不重要的邮件 |
-| 异常登录、异地登录等安全类标题 | |
+| 所有通知：验证码、Steam、银行、学校、快递等 | 促销、营销、订阅简报、广告 |
+| Microsoft / Google / Instagram / Meta / TMGM 安全提醒 | 普通 newsletters |
+| 异常登录、异地登录等安全类标题 | 中转站自己的副本（防循环） |
+
+> 想只推选定类型？改 `src/filter.js` 顶部的两行，重新部署就行：
+> ```js
+> export const FORWARD_MODE = "selected";
+> export const SELECTED_REASONS = ["verification-code", "steam"]; // 只推验证码和 Steam
+> ```
+> 可填的类型：`verification-code`（验证码）、`steam`、`microsoft`、`google`、`instagram`、`meta`、`tmgm`、`security`（安全提醒）、`notification`（除此之外的其他通知）。原来默认只推验证码 / Steam 等几种类型，那是作者个人的要求，公开版已改成默认推所有通知。
 
 ## 功能
 
@@ -52,6 +57,8 @@ Outlook ────┘   (Graph API)          │  KV 去重 (7 天 TTL)
 ```
 
 ## 部署步骤
+
+> 懒得一步步配？把这个仓库（或压缩包）直接丢给你的 AI Agent，它会按 `AGENTS.md` 一步步帮你配好；缺凭证它会停下来问你要，不要自己编。
 
 ### 前置
 
@@ -151,7 +158,7 @@ npx wrangler deploy
 1. 给 Gmail 发一封测试邮件，主题 `Test verification code 123456`，正文 `Your verification code is 123456`。
 2. 等 5 分钟（一个 Cron 周期），QQ 邮箱应收到标题为 `[验证码 123456] Test verification code 123456` 的转发。
 3. 再等 5 分钟，确认没有重复收到第二封（去重生效）。
-4. 发一封普通邮件（主题 `Hello`，正文无数字、无验证码词），等 5 分钟，确认 QQ 邮箱**没有**收到（过滤生效）。
+4. 发一封普通通知邮件（主题 `Hello`，正文无数字、无验证码词），等 5 分钟，QQ 邮箱应收到标题为 `[转发] Hello` 的转发（默认推所有通知）。再发一封促销邮件（主题含“限时优惠”或“订阅简报”），等 5 分钟，确认 QQ 邮箱**没有**收到（营销跳过生效）。
 
 ### 测试 2：端到端（Outlook）
 
@@ -212,7 +219,7 @@ Workers 里没有 raw TCP socket，直连 `smtp.qq.com` 不可用。所以 Worke
 gmail-outlook-to-qq-connector/
 ├── LICENSE                              MIT
 ├── README.md                            本文件
-├── WORKBUDDY_TASK.md                    给本地 WorkBuddy 的任务书
+├── AGENTS.md                            给 AI Agent 的部署说明：丢给 agent 就能配
 ├── package.json                         wrangler + nodemailer（仅本地测试用）
 ├── wrangler.toml                        Worker 配置模板（KV id、变量留占位符）
 ├── .gitignore
@@ -220,7 +227,7 @@ gmail-outlook-to-qq-connector/
 │   ├── index.js                         入口：/health、/push、Cron 调度
 │   ├── gmail.js                         Gmail API：换 token、列未读、取全文
 │   ├── outlook.js                       Graph API：换 token、列未读、取全文
-│   ├── filter.js                        筛选规则：验证码 / 重要服务 / 营销跳过
+│   ├── filter.js                        筛选规则：默认推所有通知，营销跳过；可改只推选定类型
 │   └── mail.js                          发信：RFC 2047 标题编码、Gmail/Resend 通道
 └── scripts/
     ├── get-gmail-refresh-token.mjs      本地跑一次，换 Gmail refresh token
