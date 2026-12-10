@@ -4,6 +4,8 @@
 
 **不用服务器，不用常开电脑，不用开梯子收邮件。** 部署一次，Worker 每 5 分钟自己轮询，重要邮件到了就推到 QQ 邮箱，手机 QQ 邮箱 App 直接弹通知。
 
+> 懒得用 git？直接去 [Releases](https://github.com/yuk6058-boop/gmail-outlook-to-qq-connector/releases) 下压缩包，解开丢给你的 AI Agent 就能配。
+
 ## 为什么做这个
 
 在国内用 Gmail / Outlook 最难受的一点：验证码、安全提醒、Steam 通知来了，手机不开梯子就收不到。QQ 邮箱是国内推送，能收到，但 Gmail 原生转发到 QQ 邮箱会报“邮件转发地址无效”（实测 QQ 和 Outlook 都加不上），全量转发还吵。
