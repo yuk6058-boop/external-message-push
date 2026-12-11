@@ -1,10 +1,11 @@
-# gmail-outlook-to-qq-connector
+# external-message-push
+外网消息通用推送方案
 
 把 **Gmail / Outlook 的重要邮件自动转发到 QQ 邮箱**，跑在 Cloudflare Workers 免费版上。
 
 **不用服务器，不用常开电脑，不用开梯子收邮件。** 部署一次，Worker 每 5 分钟自己轮询，重要邮件到了就推到 QQ 邮箱，手机 QQ 邮箱 App 直接弹通知。
 
-> 懒得用 git？直接去 [Releases](https://github.com/yuk6058-boop/gmail-outlook-to-qq-connector/releases) 下压缩包，解开丢给你的 AI Agent 就能配。
+> 懒得用 git？直接去 [Releases](https://github.com/yuk6058-boop/external-message-push/releases) 下压缩包，解开丢给你的 AI Agent 就能配。
 
 ## 为什么做这个
 
